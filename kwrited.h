@@ -10,7 +10,7 @@
 #define KWRITED_H
 
 #include <QObject>
-#include <config-kwrited.h>
+
 class KPtyDevice;
 
 class KWrited : public QObject
@@ -27,7 +27,6 @@ private:
     KPtyDevice *pty;
 };
 
-#if !BUILD_AS_EXECUTABLE
 #include <kdedmodule.h>
 
 class KWritedModule : public KDEDModule
@@ -39,7 +38,5 @@ public:
 private:
     KWrited *pro;
 };
-
-#endif
 
 #endif

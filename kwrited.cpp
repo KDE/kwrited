@@ -16,55 +16,12 @@
 #include <kptydevice.h>
 #include <kuser.h>
 
-#if BUILD_AS_EXECUTABLE
-#include <QGuiApplication>
-#include <signal.h>
-#include <sys/types.h>
-#include <unistd.h>
-#else
 #include <kpluginfactory.h>
-#endif
 
 static inline KAboutData aboutData()
 {
     return KAboutData(QStringLiteral("kwrited"), i18n("kwrited"), QLatin1String(PROJECT_VERSION));
 }
-
-#if BUILD_AS_EXECUTABLE
-
-static uid_t original_euid;
-static gid_t original_egid;
-
-static void sigterm_handler(int signal)
-{
-    Q_UNUSED(signal)
-    QGuiApplication::quit();
-}
-
-int main(int argc, char **argv)
-{
-    // drop elevated privileges temporarily
-    original_euid = geteuid();
-    original_egid = getegid();
-    seteuid(getuid());
-    setegid(getgid());
-
-    // install a signal handler to exit gracefully
-    //(so that pty->logout() is called in ~KWrited())
-    signal(SIGTERM, sigterm_handler);
-    signal(SIGINT, sigterm_handler);
-    signal(SIGHUP, sigterm_handler);
-
-    QGuiApplication::setDesktopSettingsAware(false);
-    QCoreApplication::setAttribute(Qt::AA_DisableSessionManager);
-    QGuiApplication a(argc, argv);
-    KAboutData::setApplicationData(aboutData());
-
-    KWrited w;
-    return a.exec();
-}
-
-#else // BUILD_AS_EXECUTABLE
 
 KWritedModule::KWritedModule(QObject *parent, const QList<QVariant> &)
     : KDEDModule(parent)
@@ -79,28 +36,13 @@ KWritedModule::~KWritedModule()
 
 K_PLUGIN_FACTORY_WITH_JSON(KWritedFactory, "kwrited.json", registerPlugin<KWritedModule>();)
 
-#endif // BUILD_AS_EXECUTABLE
-
 KWrited::KWrited()
     : QObject()
 {
     pty = new KPtyDevice();
     pty->open();
 
-#if BUILD_AS_EXECUTABLE
-    dup2(pty->slaveFd(), 0); // HACK: login() from glibc requires this to login correctly
-    // restore elevated privileges
-    seteuid(original_euid);
-    setegid(original_egid);
-#endif
-
     pty->login(KUser(KUser::UseRealUserID).loginName().toLocal8Bit().data(), qgetenv("DISPLAY").constData());
-
-#if BUILD_AS_EXECUTABLE
-    // drop privileges again
-    seteuid(getuid());
-    setegid(getgid());
-#endif
 
     connect(pty, &QIODevice::readyRead, this, &KWrited::block_in);
     // qDebug() << "listening on device" << pty->ttyName();
@@ -108,19 +50,7 @@ KWrited::KWrited()
 
 KWrited::~KWrited()
 {
-#if BUILD_AS_EXECUTABLE
-    // restore elevated privileges
-    seteuid(original_euid);
-    setegid(original_egid);
-#endif
-
     pty->logout();
-
-#if BUILD_AS_EXECUTABLE
-    // drop privileges again
-    seteuid(getuid());
-    setegid(getgid());
-#endif
 
     delete pty;
 }
@@ -134,17 +64,12 @@ void KWrited::block_in()
     msg = msg.trimmed();
 
     KNotification *notification = new KNotification(QStringLiteral("NewMessage"), KNotification::Persistent);
-#if !BUILD_AS_EXECUTABLE
     notification->setComponentName(QStringLiteral("kwrited"));
-#endif
     notification->setText(msg);
     notification->setFlags(KNotification::SkipGrouping);
     connect(notification, &KNotification::closed, notification, &QObject::deleteLater);
     notification->sendEvent();
 }
 
-#if !BUILD_AS_EXECUTABLE
 #include "kwrited.moc"
-#endif
-
 #include "moc_kwrited.cpp"

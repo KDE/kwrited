@@ -33,16 +33,13 @@ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
     Notifications
 )
 
-cmake_dependent_option(BUILD_AS_EXECUTABLE "Whether to build kwrited as executable" OFF
-                       "KPty_HAVE_UTEMPTER" ON)
+add_feature_info("KPty with utempter" KPty_HAVE_UTEMPTER "kwrite likely does not work correctly without access to utmp")
 
-if (NOT BUILD_AS_EXECUTABLE)
 find_package(KF6DBusAddons ${KF6_MIN_VERSION})
 set_package_properties(KF6DBusAddons PROPERTIES DESCRIPTION "Convenience classes for DBus"
                        TYPE REQUIRED
                        PURPOSE "Needed to build kwrited's KDED module"
                       )
-endif ()
 
 add_definitions(-DQT_NO_NARROWING_CONVERSIONS_IN_CONNECT)
 add_definitions(-DQT_NO_URL_CAST_FROM_STRING)
@@ -55,51 +52,13 @@ if(KF6_VERSION VERSION_GREATER_EQUAL "6.33.0")
     add_definitions(-DQT_NO_QPAIR)
 endif()
 
-# If libutempter is not available on the system, we build
-# kwrited as an executable that is installed with setuid root
-# (or setgid utmp) in order to be able to login successfully
-# (and thus be useful, as kwrited does not work at all if it
-# cannot login to the terminal device that it opens).
-
-configure_file(config-kwrited.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-kwrited.h)
-
-if (BUILD_AS_EXECUTABLE)
-    add_executable(kwrited kwrited.cpp)
-    target_compile_definitions(kwrited PRIVATE -DPROJECT_VERSION="${PROJECT_VERSION}")
-    target_link_libraries(kwrited Qt::Gui KF6::CoreAddons KF6::I18n KF6::Notifications KF6::Pty)
-    install(TARGETS kwrited  ${KDE_INSTALL_TARGETS_DEFAULT_ARGS} )
-    if(IS_ABSOLUTE BIN_INSTALL_DIR)
-        set(ABS_BIN_INSTALL_DIR "${KDE_INSTALL_BINDIR}")
-    else()
-        set(ABS_BIN_INSTALL_DIR "\${CMAKE_INSTALL_PREFIX}/${KDE_INSTALL_BINDIR}")
-    endif()
-    install(CODE "
-               set(KWRITED_PATH \"\$ENV{DESTDIR}${ABS_BIN_INSTALL_DIR}/kwrited\")
-
-               # On Debian we setgid instead of setuid.
-               # Feel free to add checks here for other distros as well, if needed.
-               if (EXISTS /etc/debian_version)
-                   set(SETGID 1)
-                   set(SETGID_GROUP utmp)
-               endif ()
-
-               if (SETGID)
-                   execute_process(COMMAND sh -c \"chgrp \${SETGID_GROUP} '\${KWRITED_PATH}' && chmod g+s '\${KWRITED_PATH}'\")
-               else ()
-                   execute_process(COMMAND sh -c \"chown root '\${KWRITED_PATH}' && chmod u+s '\${KWRITED_PATH}'\")
-               endif()
-           ")
-
-    install(FILES kwrited-autostart.desktop DESTINATION ${KDE_INSTALL_AUTOSTARTDIR})
-else ()
-    kcoreaddons_add_plugin(kded_kwrited
-        SOURCES kwrited.cpp
-        INSTALL_NAMESPACE "kf6/kded"
-    )
-    set_target_properties(kded_kwrited PROPERTIES OUTPUT_NAME kwrited)
-    target_compile_definitions(kded_kwrited PRIVATE -DPROJECT_VERSION="${PROJECT_VERSION}")
-    target_link_libraries(kded_kwrited KF6::CoreAddons KF6::DBusAddons KF6::I18n KF6::Notifications KF6::Pty)
-endif ()
+kcoreaddons_add_plugin(kded_kwrited
+    SOURCES kwrited.cpp
+    INSTALL_NAMESPACE "kf6/kded"
+)
+set_target_properties(kded_kwrited PROPERTIES OUTPUT_NAME kwrited)
+target_compile_definitions(kded_kwrited PRIVATE -DPROJECT_VERSION="${PROJECT_VERSION}")
+target_link_libraries(kded_kwrited KF6::CoreAddons KF6::DBusAddons KF6::I18n KF6::Notifications KF6::Pty)
 
 # The .notifyrc file is common
 install(FILES kwrited.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
