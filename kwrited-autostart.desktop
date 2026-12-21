@@ -168,6 +168,7 @@ Comment[th]=เฝ้าดูข้อความจากผู้ใช้�
 Comment[tr]=Yerel kullanıcılarda write(1) veya wall(1) ile gönderilmiş iletileri izle
 Comment[ug]=يەرلىك ئىشلەتكۈچى يوللىغان write(1) ياكى wall(1) نى نازارەت قىلىدۇ
 Comment[uk]=Спостерігання за  повідомленнями від локальних користувачів, відісланих через write(1) або wall(1)
+Comment[uz]=Mahalliy foydalanuvçilarning write(1) yoki wall(1) orqali yuborgan xabarlarini kuzatiş
 Comment[vi]=Trực chờ thông điệp từ những người dùng cục bộ, mà được gửi bằng write(1) hoặc wall(1)
 Comment[wa]=Louke après des messaedjes des uzeus locås evoyîs avou write(1) ou wall(1)
 Comment[zh_CN]=监视本地用户使用 write(1) 或 wall(1) 发送的消息
